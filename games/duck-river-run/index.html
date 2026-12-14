@@ -224,6 +224,8 @@
     touch-action: manipulation;
   }
   .btn:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--ink); } /* 눌리면 그림자 쪽으로 쑥 */
+  .back-link { display: inline-block; margin-top: 14px; padding: 4px 2px; font-size: 13px; font-weight: 800; color: var(--ink); opacity: 0.7; text-decoration: none; border-bottom: 2px solid transparent; }
+  .back-link:hover { opacity: 1; border-bottom-color: var(--ink); }
   .best-line { margin-top: 14px; font-size: 13px; font-weight: 800; opacity: 0.75; }
   .over-title, .pause-title {
     display: inline-block;
@@ -302,6 +304,7 @@
     </ul>
     <button id="btn-start" class="btn">시작하기</button>
     <div class="best-line">최고 점수 <span id="start-best">0</span></div>
+    <div><a class="back-link" href="../../games.html">← 게임 목록</a></div>
   </div>
 </div>
 
@@ -312,6 +315,7 @@
     <div class="result"><span>최종 점수</span><strong id="final-score">0</strong></div>
     <div class="result"><span>최고 점수 <span id="new-best" class="new-best hidden">NEW!</span></span><strong id="final-best">0</strong></div>
     <button id="btn-retry" class="btn">다시 하기</button>
+    <div><a class="back-link" href="../../games.html">← 게임 목록</a></div>
   </div>
 </div>
 
@@ -321,6 +325,7 @@
     <h2 class="pause-title">일시정지</h2>
     <p class="sub">잠깐 멈춰 두었어요. 준비되면 이어서 달려요!</p>
     <button id="btn-resume" class="btn">계속하기</button>
+    <div><a class="back-link" href="../../games.html">← 게임 목록</a></div>
   </div>
 </div>
 

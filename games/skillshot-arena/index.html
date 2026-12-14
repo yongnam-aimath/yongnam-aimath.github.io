@@ -15,6 +15,7 @@ html,body{margin:0;height:100%;background:radial-gradient(ellipse at top,#1d2a30
 #top{display:flex;align-items:center;justify-content:space-between;width:var(--gw);font-size:13px;color:rgba(238,240,232,.6);min-height:28px}
 #top b{font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:17px;color:var(--gold);letter-spacing:.03em}
 .ghost{background:none;border:1px solid rgba(238,240,232,.25);color:inherit;font:inherit;font-size:12px;padding:3px 10px;border-radius:999px;cursor:pointer;margin-left:6px}
+.ghost.back{display:inline-block;text-decoration:none;margin:0 10px 0 0;vertical-align:2px}
 .ghost:hover{border-color:rgba(238,240,232,.7);color:var(--paper)}
 #stage{position:relative;width:var(--gw);height:var(--gh)}
 canvas{display:block;width:100%;height:100%;border-radius:12px;box-shadow:0 14px 50px rgba(0,0,0,.6)}
@@ -114,7 +115,7 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border-radius:5px;backgrou
 </head>
 <body>
 <div id="app">
-  <div id="top"><b>스킬샷 아레나</b><span id="topInfo">모드와 챔피언을 고르세요</span><span><button class="ghost hidden" id="homeBtn">처음 화면</button><button class="ghost" id="setBtn">설정</button><button class="ghost" id="muteBtn">소리 켜짐</button><button class="ghost" id="pauseBtn">일시정지</button></span></div>
+  <div id="top"><span><a class="ghost back" href="../../games.html">← 게임 목록</a><b>스킬샷 아레나</b></span><span id="topInfo">모드와 챔피언을 고르세요</span><span><button class="ghost hidden" id="homeBtn">처음 화면</button><button class="ghost" id="setBtn">설정</button><button class="ghost" id="muteBtn">소리 켜짐</button><button class="ghost" id="pauseBtn">일시정지</button></span></div>
   <div id="stage">
     <canvas id="cv"></canvas>
 
