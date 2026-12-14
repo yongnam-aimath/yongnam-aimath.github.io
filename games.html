@@ -162,6 +162,8 @@
   .gcard__thumb {
     aspect-ratio: 16 / 10;
     width: 100%;
+    height: auto;
+    object-fit: cover;
     display: block;
     border-bottom: 1px solid var(--line);
     background: #F2F2F2;
@@ -314,12 +316,36 @@
     <div class="wrap">
       <!--
         게임을 공개하는 방법:
-        1) 게임 파일을 site/games/게임이름/ 폴더에 넣습니다 (예: site/games/sigmoid/index.html).
+        1) 게임 파일을 games/게임이름/ 폴더에 넣습니다 (예: games/sigmoid/index.html).
         2) 해당 카드의 <span class="btn btn--disabled" ...>공개 예정</span> 을
            <a href="games/sigmoid/index.html" class="btn btn--primary">실행하기 <span class="arrow">→</span></a> 로 바꿉니다.
-        3) 제목(h3)과 설명(p), 썸네일을 실제 내용으로 바꿉니다.
+        3) 제목(h3)과 설명(p), 썸네일을 실제 내용으로 바꿉니다 (썸네일 이미지는 games/thumbs/ 에 640×400으로).
       -->
       <div class="grid">
+
+        <article class="gcard">
+          <img class="gcard__thumb" src="games/thumbs/duck-river-run.jpg" alt="Duck River Run 게임 화면: 도시 속 강을 헤엄치는 노란 러버덕" width="640" height="400" loading="lazy" />
+          <div class="gcard__body">
+            <span class="gcard__year">2026</span>
+            <h3>Duck River Run</h3>
+            <p>노란 러버덕이 도시 속 강을 헤엄치며 통나무·부표·보트를 피하고 빵을 모으는 3D 러너 게임입니다. PC는 방향키·스페이스, 모바일은 밀어서 조작합니다.</p>
+            <div class="gcard__foot">
+              <a href="games/duck-river-run/index.html" class="btn btn--primary">실행하기 <span class="arrow">→</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="gcard">
+          <img class="gcard__thumb" src="games/thumbs/skillshot-arena.jpg" alt="스킬샷 아레나 게임 화면: 투기장에서 대결하는 두 챔피언" width="640" height="400" loading="lazy" />
+          <div class="gcard__body">
+            <span class="gcard__year">2026</span>
+            <h3>스킬샷 아레나</h3>
+            <p>11명의 챔피언 중 하나를 골라 스킬을 맞히고 피하는 1대1 대결 게임입니다. 한 키보드로 2인 대전, AI 대전, 훈련장을 즐길 수 있습니다. (PC·키보드 전용)</p>
+            <div class="gcard__foot">
+              <a href="games/skillshot-arena/index.html" class="btn btn--primary">실행하기 <span class="arrow">→</span></a>
+            </div>
+          </div>
+        </article>
 
         <article class="gcard">
           <svg class="gcard__thumb" viewBox="0 0 320 200" role="img" aria-label="게임 썸네일 자리">
@@ -329,36 +355,6 @@
                 <line x1="0" y1="0" x2="0" y2="14" stroke="#E4E4E4" stroke-width="7" />
               </pattern>
             </defs>
-            <rect width="320" height="200" fill="url(#stripe1)" />
-            <text x="160" y="104" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9A9A9A">게임 썸네일</text>
-          </svg>
-          <div class="gcard__body">
-            <span class="gcard__year">2026</span>
-            <h3>게임 준비 중</h3>
-            <p>연구소의 첫 번째 게임을 준비하고 있습니다. 공개되면 이곳에서 바로 실행할 수 있습니다.</p>
-            <div class="gcard__foot">
-              <span class="btn btn--disabled" aria-disabled="true">공개 예정</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="gcard">
-          <svg class="gcard__thumb" viewBox="0 0 320 200" role="img" aria-label="게임 썸네일 자리">
-            <rect width="320" height="200" fill="url(#stripe1)" />
-            <text x="160" y="104" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9A9A9A">게임 썸네일</text>
-          </svg>
-          <div class="gcard__body">
-            <span class="gcard__year">2026</span>
-            <h3>게임 준비 중</h3>
-            <p>현실 문제를 수학으로 모델링한 시뮬레이션 게임을 구상하고 있습니다.</p>
-            <div class="gcard__foot">
-              <span class="btn btn--disabled" aria-disabled="true">공개 예정</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="gcard">
-          <svg class="gcard__thumb" viewBox="0 0 320 200" role="img" aria-label="게임 썸네일 자리">
             <rect width="320" height="200" fill="url(#stripe1)" />
             <text x="160" y="104" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9A9A9A">게임 썸네일</text>
           </svg>
