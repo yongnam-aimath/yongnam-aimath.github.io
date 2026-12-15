@@ -73,6 +73,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 /* 용남고등학교 (경남 사천시 용현면) in 3D, one unit = one metre.
    The three new wings follow the 2021 extension drawings (A-101..A-105): wing frames from the
@@ -82,6 +83,10 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
    Traced from an aerial photo and photos taken across the pool: the reflecting pool and its "THE YONG NAM"
    letters, the wooden deck between the 독서실 and the 학생식당, the pond park, the gym's footprint and the
    name on its roof, the roof colours and the dormitory's solar panels. Site metres: X east, Y north; world x = X, z = -Y. */
+// A point light lights a surface right next to it up to 100 times brighter than at 1 m; with the glow lights of the
+// asteroid, rods and laser that overflowed the half-float buffers of the high quality mode (Inf, then NaN = black).
+// Light no closer than 1 m counts as 1 m.
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('max( pow( lightDistance, decayExponent ), 0.01 )', 'max( pow( lightDistance, decayExponent ), 1.0 )');
 const D = window.SCHOOL_DATA;
 const DEG = Math.PI / 180;
 const $ = s => document.querySelector(s);
@@ -107,6 +112,7 @@ const MATS = {
   zinc:   { name: '징크 패널', color: 0x9aa2a9, render: 'metal', str: .8, dens: 1.2, hf: 1.4 },
   alu:    { name: '알루미늄 복합패널', color: 0xc7cbd0, render: 'metal', str: .5, dens: 1, hf: 1.8, weak: 1 },
   arch:   { name: '아치 지붕', color: 0xffffff, render: 'archTex', str: .8, dens: .9, hf: .8 },
+  tdeck:  { name: '테라스 데크', color: 0x55585c, render: 'solid', str: 1, dens: 1.5, hf: 1 },
   win:    { name: '작은 창', color: 0x23303b, render: 'metal', str: .1, dens: 2.5, hf: 8, weak: 1 },
   solar:  { name: '태양광 패널', color: 0x22355a, render: 'metal', str: .4, dens: .6, hf: 2, weak: 1 },
   sign:   { name: 'THE YONG NAM 글자', color: 0xf4f5f2, render: 'solid', str: .5, dens: .8, hf: 2, weak: 1 },
@@ -311,7 +317,7 @@ function buildFlight(f, st, y0, y1, meta) {
 }
 
 // desks and tables: [width u, depth v, height, pitch u, pitch v]
-const FURN = { class: [.62, .5, .76, 1.3, 1.4], lab: [1.8, .8, .9, 3, 2.4], library: [2.4, .45, 1.8, 3.2, 2.2], canteen: [2.6, .8, .75, 3.4, 2],
+const FURN = { class: [.62, .5, .76, 1.3, 1.4], lab: [1.8, .8, .9, 3, 2.4], canteen: [2.6, .8, .75, 3.4, 2],
   office: [1.4, .7, .75, 2.4, 2.2], music: [.6, .5, .76, 1.6, 1.6], dorm: [2, .9, .5, 3, 3] };
 function furnish(f, r, y0, meta) {
   const sp = FURN[r[1]];
@@ -610,7 +616,7 @@ const AREAS = [
 
 /* ---------- outdoor spaces traced from the aerial photo (site metres) ---------- */
 // the reflecting pool in front of the 중앙관's north-west side, from the plaza edge out to where the 서관 meets it
-const POOL = [[18.6, -3], [23.8, -6.8], [8.8, -27.1], [8, -25.2], [-2.7, -22.9], [-3, -20.5], [-2.5, -15.4]];
+const POOL = [[18.6, -3], [20.51, -4.38], [5.46, -24.72], [-2.7, -22.9], [-3, -20.5], [-2.5, -15.4]];   // ends at the 중앙관's terrace
 // the wooden deck between the 독서실 and the 학생식당
 const DECK = [[-22, 12.4], [-15.5, 12.4], [-14.75, 11.65], [-14.5, 5], [-13.55, .45], [-14.1, -1.1], [-14.2, -7.4], [-20.45, -7.4], [-20.62, -4.1], [-22, 11.1]];
 // the small park east of the 학생식당: grass, a pond with a path round it, a brick-paved corner
@@ -634,6 +640,97 @@ function distPolyline(P, X, Y) {
     best = Math.min(best, Math.hypot(X - x0 - t * dx, Y - y0 - t * dy));
   }
   return best;
+}
+
+/* ---------- the 중앙관's pool front, from the photos taken across the pool ----------
+   A terrace at the water; the library's glass front with a red door; a 2F gallery wrapped in a white band, with
+   small coloured windows, carried on slender white pilotis; white steel stairs with white railings: a straight flight
+   up to a balcony on the south-west, a switchback over the water on the north-east with white boxes on legs.
+   In the 중앙관's frame: u along the front, v < 0 towards the pool. */
+const FRONT = { v: -5.458, edge: -9.2, door: [24.8, 26.6], gal: [13.6, 31, -7.6] };
+const WHITE = 0xf1f2ef;
+// a box whose long side runs from (ua, ya) to (ub, yb) in the u-up plane at v (stair stringers, handrails)
+function slopeBox(f, ua, ya, ub, yb, v, th, dp, m, meta) {
+  const dz = ub - ua, dy = yb - ya, L = Math.hypot(dz, dy), al = -Math.atan2(dy, dz), [X, Y] = toSite(f, (ua + ub) / 2, v);
+  return piece({ ...meta, m, x: X, y: (ya + yb) / 2, z: -Y, r: f.a + Math.PI / 2, tilt: al, rx: th / 2, ry: dp / 2, rz: L / 2,
+    hx: th / 2, hy: Math.abs(L / 2 * Math.sin(al)) + dp / 2 * Math.abs(Math.cos(al)), hz: Math.abs(L / 2 * Math.cos(al)) + dp / 2 * Math.abs(Math.sin(al)) });
+}
+function buildPoolFront(b) {
+  const f = frame(D.frames.M.ox, D.frames.M.oy, D.frames.M.deg), Y = k => LEVEL_Y[k], g0 = PLAT_H;
+  const W = (room, f2 = 1) => ({ b, f: f2, room, col: WHITE });
+  // terrace: dark decking from the glass to the water
+  eachTile(10.9, FRONT.edge, 35.7, FRONT.v - .1, 2.4, (a, c, e, d) => fbox(f, a, c, e, d, g0 - .05, Y(1), 'tdeck', { b, f: 1, room: '테라스' }));
+  // red door frame in the glass front
+  const [d0, d1] = FRONT.door, red = { b, f: 1, room: '출입문', col: 0xd2322a }, fv = FRONT.v;
+  fbox(f, d0, fv - .16, d0 + .16, fv + .16, Y(1), Y(1) + 2.25, 'alu', red); fbox(f, d1 - .16, fv - .16, d1, fv + .16, Y(1), Y(1) + 2.25, 'alu', red);
+  fbox(f, d0, fv - .16, d1, fv + .16, Y(1) + 2.1, Y(1) + 2.25, 'alu', red);
+  fbox(f, d0 + .16, fv - .03, d1 - .16, fv + .03, Y(1), Y(1) + 2.1, 'glass', { b, f: 1, room: '출입문' });
+  // railings: a white handrail over a translucent white infill (the photos show dense white bars)
+  const rail = (u0, v0, u1, v1, y, fl) => {
+    const along = v0 === v1, L = along ? Math.abs(u1 - u0) : Math.abs(v1 - v0);
+    eachTile(0, 0, L, 1, 1.6, (a, _c, e) => {
+      const p0 = along ? [Math.min(u0, u1) + a, v0] : [u0, Math.min(v0, v1) + a], p1 = along ? [Math.min(u0, u1) + e, v0] : [u0, Math.min(v0, v1) + e];
+      const box = (t, ya, yb, m) => along ? fbox(f, p0[0], p0[1] - t, p1[0], p0[1] + t, ya, yb, m, W('난간', fl)) : fbox(f, p0[0] - t, p0[1], p0[0] + t, p1[1], ya, yb, m, W('난간', fl));
+      box(.015, y, y + .95, 'polyc'); box(.03, y + .95, y + 1.05, 'alu');
+    });
+  };
+  // a platform with a deep white fascia round it (the white boxes of the photos), on white legs where asked
+  const platform = (u0, v0, u1, v1, y, legs, fl) => {
+    eachTile(u0, v0, u1, v1, 2.4, (a, c, e, d) => fbox(f, a, c, e, d, y - .25, y, 'slab', { b, f: fl, room: '계단참', col: 0xe6e6e2 }));
+    for (const [a, c, e, d] of [[u0, v0, u1, v0 + .12], [u0, v0 + .12, u0 + .12, v1], [u1 - .12, v0 + .12, u1, v1]])
+      eachTile(a, c, e, d, 1.6, (p, q, r, t) => fbox(f, p, q, r, t, y - .95, y - .25, 'alu', W('흰 패널', fl)));
+    for (const [u, v] of legs) fbox(f, u - .11, v - .11, u + .11, v + .11, g0, y - .95, 'steel', W('기둥', fl));
+  };
+  // a straight steel stair along u: white treads between white stringers, railed on both sides
+  const stair = (ua, ub, va, vb, y0, y1) => {
+    const n = Math.max(3, Math.round((y1 - y0) / .18)), du = ub - ua;
+    for (let i = 0; i < n; i++) {
+      const a = ua + du * i / n, e = ua + du * (i + 1) / n, top = y0 + (y1 - y0) * (i + 1) / n;
+      fbox(f, Math.min(a, e) - .02, va + .08, Math.max(a, e) + .02, vb - .08, top - .1, top, 'steel', W('외부 계단'));   // thick enough to count as held by the stringers
+    }
+    for (const v of [va + .04, vb - .04]) {
+      slopeBox(f, ua, y0 - .12, ub, y1 - .12, v, .07, .3, 'steel', W('외부 계단'));
+      slopeBox(f, ua, y0 + .45, ub, y1 + .45, v, .03, .9, 'polyc', W('외부 계단 난간'));
+      slopeBox(f, ua, y0 + .95, ub, y1 + .95, v, .05, .07, 'alu', W('외부 계단 난간'));
+    }
+  };
+  const [ga, gb, gv] = FRONT.gal;
+  // pilotis: slender white columns from the terrace to the gallery
+  for (const u of [15.4, 19.6, 23.2, 27.4, 30.6]) fbox(f, u - .15, gv + .15, u + .15, gv + .45, Y(1), Y(2) - T, 'steel', W('필로티 기둥'));
+  // 2F gallery over the terrace: floor, white band, a silver wall with small coloured windows, roof with a railing
+  eachTile(ga, gv, gb, FRONT.v, 2.4, (a, c, e, d) => fbox(f, a, c, e, d, Y(2) - T, Y(2), 'slab', { b, f: 2, room: '2층 갤러리', col: FLOOR_COL.hall }));
+  eachTile(ga, gv - .1, gb, gv + .1, 1.6, (a, c, e, d) => fbox(f, a, c, e, d, Y(2) - 1.05, Y(2) + .15, 'alu', W('흰 띠', 2)));
+  const skin = { wallM: 'alu', thick: .2, mullM: 'alu', glassM: 'glass' };
+  panels(f, 'v', gv, ga, gb, [[ga, 23.5, 3], [23.5, 26.5, 4], [26.5, gb, 3]], Y(2) + .15, Y(3) - T, skin, { b, f: 2, room: '2층 갤러리', col: 0xd3d7da });
+  panels(f, 'u', ga, gv, FRONT.v, [[gv, FRONT.v, 4]], Y(2), Y(3) - T, skin, { b, f: 2, room: '2층 갤러리' });
+  panels(f, 'u', gb, gv, FRONT.v, [[gv, FRONT.v, 3]], Y(2), Y(3) - T, skin, { b, f: 2, room: '2층 갤러리', col: 0xd3d7da });
+  for (const [u, col] of [[15.2, 0x2f6fd0], [18.4, 0xf2c12e], [21.6, 0xf3f3ef], [28.2, 0xf2c12e], [29.6, 0xf3f3ef]]) {
+    fbox(f, u - .36, gv - .17, u + .36, gv + .17, Y(2) + 1.35, Y(2) + 2.07, 'alu', { b, f: 2, room: '2층 갤러리', col });
+    fbox(f, u - .24, gv - .2, u + .24, gv + .2, Y(2) + 1.47, Y(2) + 1.95, 'win', { b, f: 2, room: '2층 갤러리' });
+  }
+  for (const [u, w, col] of [[20.2, .4, 0x2a9aa3], [30.3, .5, 0xe8732a]]) fbox(f, u - w / 2, gv - .15, u + w / 2, gv + .15, Y(2) + .15, Y(3) - T, 'alu', { b, f: 2, room: '2층 갤러리', col });
+  eachTile(ga, gv, 16.2, -6.12, 2.4, (a, c, e, d) => fbox(f, a, c, e, d, Y(3) - T, Y(3), 'roof', { b, f: 3, room: '옥상' }));
+  eachTile(16.2, gv, gb, -4, 2.4, (a, c, e, d) => fbox(f, a, c, e, d, Y(3) - T, Y(3), 'roof', { b, f: 3, room: '옥상' }));
+  rail(ga, gv + .05, gb, gv + .05, Y(3), 3);
+  // north-east: up from the terrace to a white landing over the water, then back up to a 2F balcony
+  stair(26, 29.5, -9, -7.8, Y(1), 6.2);
+  platform(29.5, -10.6, 33, -7.6, 6.2, [[29.8, -10.3], [32.7, -10.3], [32.7, -7.9]], 1);
+  rail(29.5, -10.55, 33, -10.55, 6.2); rail(32.95, -10.6, 32.95, -7.6, 6.2);
+  stair(29.5, 26.5, -10.6, -9.4, 6.2, Y(2));
+  platform(23.5, -10.6, 26.5, gv, Y(2), [[23.8, -10.3], [26.2, -10.3]], 2);
+  rail(23.5, -10.55, 26.5, -10.55, Y(2), 2); rail(23.55, -10.6, 23.55, gv, Y(2), 2);
+  // south-west: one straight flight from the terrace up to a balcony at the end of the gallery
+  stair(19, ga, -9, -7.8, Y(1), Y(2));
+  platform(10.9, FRONT.edge, ga, FRONT.v, Y(2), [[11.2, -8.9]], 2);
+  rail(10.9, FRONT.edge + .05, ga, FRONT.edge + .05, Y(2), 2); rail(10.95, FRONT.edge, 10.95, FRONT.v, Y(2), 2);
+}
+// the strip of roof under the gallery was planted in the drawing; it is the gallery's floor now
+function galleryFloor(b) {
+  const f = frame(D.frames.M.ox, D.frames.M.oy, D.frames.M.deg);
+  for (const p of pieces) if (p.b === b && p.m === 'green' && p.f === 2) {
+    const [u, v] = toLocal(f, p.x, -p.z);
+    if (u > FRONT.gal[0] && u < FRONT.gal[1] && v < -3.9 && v > FRONT.v - .1) { p.m = 'slab'; p.col = FLOOR_COL.hall; }
+  }
 }
 
 /* ---------- "THE YONG NAM": letters on short posts standing in the pool, facing the plaza ----------
@@ -693,6 +790,9 @@ function buildCampus() {
     for (const [k, rooms] of Object.entries(D.rooms[key])) floors[FLOOR_KEY[k]] = rooms;
     for (const [k, segs] of Object.entries(D.walls[key] || {})) walls[FLOOR_KEY[k]] = segs;
     for (const [k, fw] of Object.entries((D.free || {})[key] || {})) free[FLOOR_KEY[k]] = fw;
+    // the library's pool side is glass from floor to ceiling in the photos (the drawing has a solid wall), with a red door
+    if (key === 'M') walls[1] = walls[1].map(w => w[0] !== 'v' || Math.abs(w[1] - FRONT.v) > .01 ? w
+      : [...w.slice(0, 7), w[2] < FRONT.door[0] && FRONT.door[1] < w[3] ? [[w[2], FRONT.door[0], 4], [FRONT.door[0], FRONT.door[1], 1], [FRONT.door[1], w[3], 4]] : [[w[2], w[3], 4]], w[8]]);
     wingIds.push(roomBuilding({ name, f: frame(fr.ox, fr.oy, fr.deg), floors, walls, free, Y: k => LEVEL_Y[k], grid: D.grids[key], skin }));
   }
   // small square windows in coloured frames scattered over the metal panels, as in the photos taken across the pool
@@ -738,6 +838,7 @@ function buildCampus() {
     fbox(Wf, u + .45, 2, u + 2.05, 4.3, g + .8, g + 1.45, 'car', { b: site, f: 1, room: '주차된 차', col });
   }
   buildSign(site);
+  buildPoolFront(wingIds[1]); galleryFloor(wingIds[1]);
   // benches on the wooden deck
   for (const [X, Y] of [[-19.2, 8], [-16.6, 3.5], [-19.2, -1], [-16.6, -5]]) {
     const g = groundAt(X, -Y);
@@ -917,6 +1018,16 @@ function makeComposer() {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
+  // safety net before AO and bloom: whatever still overflowed (Inf) is held to a bright but finite value, and NaN
+  // becomes black for that pixel only instead of spreading through the bloom blur (tested on the bits: GPUs that
+  // assume fast maths drop ordinary NaN checks)
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv;' +
+      ' float fix(float x){ uint b = floatBitsToUint(x); if ((b & 0x7f800000u) == 0x7f800000u) return (b & 0x007fffffu) != 0u ? 0. : (x > 0. ? 3e4 : 0.); return clamp(x, 0., 3e4); }' +
+      ' void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(fix(c.r), fix(c.g), fix(c.b), clamp(fix(c.a), 0., 1.)); }',
+  }));
   gtao = new GTAOPass(scene, camera, sz.x, sz.y);
   gtao.updateGtaoMaterial({ radius: 2.6, distanceExponent: 1.4, thickness: 2, scale: 1.25, samples: 12 });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
@@ -979,7 +1090,7 @@ function writeColor(p) {
 const DMG_COL = new THREE.Color(0x3a332c);
 function setY(p, y) { meshes[p.cls].instanceMatrix.array[p.ii * 16 + 13] = y; dirty.add(meshes[p.cls].instanceMatrix); }
 
-const FLAT = { slab: 1, roof: 1, wroof: 1, groof: 1, green: 1, stair: 1, arch: 1 };   // big flat surfaces: tile-to-tile colour noise reads as a checkerboard
+const FLAT = { slab: 1, tdeck: 1, roof: 1, wroof: 1, groof: 1, green: 1, stair: 1, arch: 1 };   // big flat surfaces: tile-to-tile colour noise reads as a checkerboard
 const SPARE = { solid: 14000, metal: 2000, glass: 5000, polyc: 500 };   // room for pieces split by blasts
 function buildMeshes() {
   const counts = {};
@@ -1394,7 +1505,7 @@ function damageAt(x, y, z, r, power) {
    fast. A blast first cuts the walls and panes it reaches into pieces about 0.6 m by 0.8 m, so holes
    and broken edges come out finer only where something happens. */
 const SPLIT_ALONG = .625, SPLIT_UP = .85;
-const NO_SPLIT = new Set(['slab', 'roof', 'wroof', 'groof', 'green', 'stair', 'steel', 'wood', 'car', 'arch', 'solar', 'sign', 'win']);
+const NO_SPLIT = new Set(['slab', 'roof', 'wroof', 'groof', 'green', 'stair', 'steel', 'wood', 'car', 'arch', 'solar', 'sign', 'win', 'tdeck']);
 function splitPiece(p) {
   const alongX = p.hx >= p.hz, half = alongX ? p.hx : p.hz;
   if (Math.min(p.hx, p.hz) > .35) return 0;   // only walls and panes: thin one way
