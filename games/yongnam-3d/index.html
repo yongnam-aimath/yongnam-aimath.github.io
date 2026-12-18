@@ -1014,7 +1014,7 @@ sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
 
 /* high quality: ground-truth ambient occlusion darkens corners, eaves and the gaps between buildings, and bloom makes hot things glow */
-let composer = null, gtao = null, hq = !matchMedia('(pointer: coarse)').matches;
+let composer = null, gtao = null, hq = false;   // 고화질은 꺼진 채로 시작 (V 키나 고화질 버튼으로 켬)
 function makeComposer() {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2());
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 }));
